@@ -1,0 +1,73 @@
+:root {
+  /* Indian Tricolour Inspired Light Theme: Saffron + Pure White + Chakra Navy + India Green */
+  --color-bg: #F7F8FC;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #F8FAFC;
+  --color-surface-hover: #F1F5F9;
+
+  --color-accent: #FF7A00;        /* Vibrant Saffron / Kesari */
+  --color-accent-hover: #EA6D00;
+  --color-accent-dim: #C25900;
+
+  --color-navy: #0A194E;          /* Ashoka Chakra Deep Navy */
+  --color-navy-mid: #1E3A8A;
+
+  --color-primary-grad: linear-gradient(135deg, #FF9933 0%, #FF6B00 100%);
+  --color-pro-grad: linear-gradient(135deg, #0A194E 0%, #1E3A8A 100%);
+  --color-mint-grad: linear-gradient(135deg, #16A34A 0%, #138808 100%);
+  --color-tricolour: linear-gradient(90deg, #FF9933 0%, #E2E8F0 50%, #138808 100%);
+
+  --color-online: #138808;        /* India Green */
+  --color-online-bright: #16A34A;
+  --color-violet: #1E3A8A;        /* Chakra Navy Accent */
+  --color-danger: #DC2626;
+
+  --color-text: #0F172A;
+  --color-text-muted: #64748B;
+  --color-border: #E2E8F0;
+  --color-border-strong: #CBD5E1;
+
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body, #root { height: 100%; }
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+button { font-family: var(--font-body); cursor: pointer; border: none; }
+input { font-family: var(--font-body); }
+a { color: inherit; text-decoration: none; }
+
+::selection { background: #FF9933; color: #FFFFFF; }
+
+:focus-visible {
+  outline: 2px solid #0A194E;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

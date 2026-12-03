@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RideConnect Live Test</title>
+    <!-- Importing Socket.IO client library -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .box { border: 1px solid #ccc; padding: 15px; margin-bottom: 20px; border-radius: 8px; }
+        button { padding: 10px 15px; cursor: pointer; background: black; color: white; border: none; border-radius: 5px; display: block; margin-top: 5px;}
+        .gps-btn { background: #008000 !important; }
+        #logs { background: #f4f4f4; padding: 10px; height: 200px; overflow-y: scroll; border-radius: 5px; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <h2>🚕 RideConnect - Complete Real-Time Test</h2>
+
+    <div class="box">
+        <h3>🙋‍♂️ Rider View</h3>
+        <button onclick="requestRide()">1. Request a Ride</button>
+    </div>
+
+    <div class="box">
+        <h3>🚗 Driver View</h3>
+        <button onclick="acceptRide()">2. Accept the Ride</button>
+        <button class="gps-btn" onclick="sendLocation()">3. Send Live GPS Location</button>
+    </div>
+
+    <h3>📡 Live Event Logs:</h3>
+    <div id="logs"></div>
+
+    <script>
+        // Connect to your Node.js server
+        const socket = io("http://localhost:5001");
+        const logsDiv = document.getElementById("logs");
+        let storedRideId = null;
+
+        function logMessage(msg) {
+            logsDiv.innerHTML += `<p>👉 ${msg}</p>`;
+            logsDiv.scrollTop = logsDiv.scrollHeight;
+        }
+
+        socket.on("connect", () => {
+            logMessage("Connected to Server! (Socket ID: " + socket.id + ")");
+        });
+
+        // 1. Rider asks for a ride
+        function requestRide() {
+            logMessage("You (Rider) requested a ride from City Center Hub.");
+            socket.emit("request_ride", { 
+                riderName: "Niket", 
+                location: "City Center Hub",
+                lat: 30.3564,
+                lng: 76.3647
+            });
+        }
+
+        // 2. Driver accepts the ride
+        function acceptRide() {
+            if (!storedRideId) {
+                logMessage("⚠️ No incoming ride ID found yet! Wait for a ride request first.");
+                return;
+            }
+            logMessage("You (Driver) accepted the ride.");
+            socket.emit("accept_ride", { 
+                driverName: "Raju Auto", 
+                rideId: storedRideId 
+            });
+        }
+
+        // 3. Driver sends live GPS tracking telemetry
+        function sendLocation() {
+            logMessage("📍 Sending live GPS update (Lat: 30.3500, Lng: 76.3600)...");
+            socket.emit("update_driver_location", {
+                driverId: "d1",
+                lat: 30.3500,
+                lng: 76.3600
+            });
+        }
+
+        // --- Listening for Events from Server ---
+
+        // Driver listens for incoming ride requests
+        socket.on("incoming_ride", (data) => {
+            storedRideId = data.rideId; // Store ride ID for accepting later
+            logMessage(`🚨 ALERT (For Driver): New ride requested by ${data.riderName} at ${data.location} (Ride ID: ${data.rideId})`);
+        });
+
+        // Rider listens for ride acceptance confirmation
+        socket.on("ride_accepted_update", (data) => {
+            logMessage(`✅ ALERT (For Rider): Your ride was accepted by ${data.driverName}! Driver is on the way.`);
+        });
+
+        // Rider listens for driver's live GPS coordinates stream
+        socket.on("driver_location_update", (data) => {
+            logMessage(`📡 LIVE TRACKING (For Rider): Driver [${data.driverId}] is at Lat: ${data.lat}, Lng: ${data.lng}`);
+        });
+    </script>
+</body>
+</html>

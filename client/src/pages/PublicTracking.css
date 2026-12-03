@@ -1,0 +1,358 @@
+.track-page {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.track-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 64px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+  border-bottom: 2px solid transparent;
+  border-image: linear-gradient(90deg, #FF9933 0%, #E2E8F0 50%, #138808 100%) 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  z-index: 100;
+}
+
+.track-logo {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  color: #0A194E;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.track-logo span {
+  color: #138808;
+  font-size: 12px;
+  font-weight: 700;
+  background: #F0FDF4;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.track-header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.sos-pill-btn {
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #DC2626;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.sos-pill-btn:hover {
+  background: #DC2626;
+  color: #FFFFFF;
+}
+
+.share-link-btn {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #0A194E;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.share-link-btn:hover {
+  background: #E2E8F0;
+}
+
+.track-map-shell {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+}
+
+.track-map-container {
+  width: 100%;
+  height: 100%;
+}
+
+.track-loading,
+.track-loading-screen,
+.track-error-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  background: var(--color-bg);
+  color: #64748B;
+  padding: 20px;
+  text-align: center;
+}
+
+.back-home-btn {
+  display: inline-block;
+  margin-top: 16px;
+  background: var(--color-primary-grad);
+  color: #FFFFFF;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.track-bottom-card {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  right: 20px;
+  max-width: 480px;
+  margin: 0 auto;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(18px);
+  border: 1px solid #E2E8F0;
+  border-radius: 22px;
+  padding: 18px;
+  box-shadow: 0 20px 56px rgba(10, 25, 78, 0.18);
+  z-index: 100;
+}
+
+.status-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+
+.live-pulse {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #138808;
+  box-shadow: 0 0 8px rgba(19, 136, 8, 0.5);
+  animation: pulse 1.6s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(0.9); opacity: 0.8; }
+  50% { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.8; }
+}
+
+.status-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: #138808;
+}
+
+.track-stops {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.track-stop {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.track-stop small {
+  display: block;
+  font-size: 10px;
+  color: #64748B;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.track-stop p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #0F172A;
+}
+
+.track-driver-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+
+.track-driver-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-primary-grad);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 18px;
+}
+
+.track-driver-meta {
+  flex: 1;
+}
+
+.track-driver-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0A194E;
+}
+
+.track-woman-badge {
+  background: #FCE7F3;
+  border: 1px solid #F9A8D4;
+  color: #9D174D;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.track-driver-vehicle {
+  font-size: 12px;
+  color: #64748B;
+}
+
+.track-driver-rating {
+  font-size: 13px;
+  font-weight: 700;
+  color: #C2410C;
+}
+
+.track-fare-pill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #475569;
+  margin-bottom: 12px;
+}
+
+.track-fare-pill strong {
+  color: #0A194E;
+}
+
+.track-pay-mode {
+  color: #138808;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.safety-note {
+  font-size: 11px;
+  color: #64748B;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.sos-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 25, 78, 0.52);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 16px;
+}
+
+.sos-card {
+  background: #FFFFFF;
+  border: 2px solid #DC2626;
+  border-radius: 20px;
+  padding: 24px;
+  max-width: 380px;
+  width: 100%;
+  text-align: center;
+}
+
+.sos-card h3 {
+  margin: 0 0 8px;
+  color: #DC2626;
+  font-size: 20px;
+}
+
+.sos-card p {
+  font-size: 13px;
+  color: #475569;
+  margin: 0 0 20px;
+}
+
+.sos-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.sos-call-btn {
+  display: block;
+  padding: 12px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.sos-police {
+  background: #DC2626;
+  color: #FFFFFF;
+}
+
+.sos-medical {
+  background: var(--color-primary-grad);
+  color: #FFFFFF;
+}
+
+.sos-close-btn {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #475569;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}

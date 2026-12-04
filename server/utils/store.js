@@ -16,10 +16,10 @@ const memoryRides = new Map();
 // Pre-seed a default demo driver and rider for instant test readiness
 (async () => {
   const defaultPassword = await bcrypt.hash("password123", 10);
-  const demoDriverId = new mongoose.Types.ObjectId().toString();
-  const demoWomanDriverId = new mongoose.Types.ObjectId().toString();
-  const demoRiderId = new mongoose.Types.ObjectId().toString();
-  const demoWomanRiderId = new mongoose.Types.ObjectId().toString();
+  const demoDriverId = "65f000000000000000000001";
+  const demoWomanDriverId = "65f000000000000000000002";
+  const demoRiderId = "65f000000000000000000003";
+  const demoWomanRiderId = "65f000000000000000000004";
 
   memoryUsers.set(demoDriverId, {
     _id: demoDriverId,

@@ -75,6 +75,16 @@ const rideSchema = new mongoose.Schema(
     // 4-Digit Security OTP to prevent unauthorized ride start
     otp: { type: String, required: true },
 
+    // Drop-off / Early-End Rider Confirmation Gate
+    endOtp: { type: String, default: "" },
+    endCompletionStatus: {
+      type: String,
+      enum: ["none", "pending_rider", "rejected", "approved"],
+      default: "none"
+    },
+    endRequestedDistanceKm: { type: Number, default: 0 },
+    endIsEarlyDrop: { type: Boolean, default: false },
+
     // Unique URL token for public live trip tracking without requiring login
     shareId: { type: String, required: true, unique: true, index: true },
 

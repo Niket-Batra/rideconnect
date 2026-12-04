@@ -14,7 +14,7 @@ async function settleAndCompleteRide(rideId, driverId, io, clearSheRideTimer) {
   // Idempotent guard: if already completed, re-broadcast receipt without double-crediting
   if (ride.status === "completed") {
     const payload = buildReceiptPayload(ride, 0, null);
-    emitToRideAndRider(io, rideId, riderIdStr, "ride_completed_update", payload);
+    emitToRideAndRider(io, rideId, riderIdStr, "ride_completed_update", payload, effectiveDriverId);
     return { ride, payload };
   }
 
@@ -87,7 +87,7 @@ async function settleAndCompleteRide(rideId, driverId, io, clearSheRideTimer) {
   }
 
   const payload = buildReceiptPayload(updatedRide, streakBonusAwarded, updatedRiderStats);
-  emitToRideAndRider(io, rideId, riderIdStr, "ride_completed_update", payload);
+  emitToRideAndRider(io, rideId, riderIdStr, "ride_completed_update", payload, effectiveDriverId);
 
   console.log(`🎉 Trip ${rideId} ended. Paid via ${paymentMethod} (${txId}).`);
   return { ride: updatedRide, payload };
@@ -99,6 +99,7 @@ function buildReceiptPayload(ride, streakBonusAwarded, updatedRiderStats) {
     status: "completed",
     fare: ride.fare,
     originalFare: ride.originalFare || ride.fare,
+    driverPayout: ride.originalFare || ride.fare,
     discountAmount: ride.discountAmount || 0,
     appliedPerks: ride.appliedPerks || [],
     streakBonusAwarded,
@@ -122,11 +123,14 @@ function buildReceiptPayload(ride, streakBonusAwarded, updatedRiderStats) {
   };
 }
 
-function emitToRideAndRider(io, rideId, riderIdStr, event, payload) {
+function emitToRideAndRider(io, rideId, riderIdStr, event, payload, driverIdStr) {
   if (!io) return;
   const targets = io.to(`ride_${rideId}`);
   if (riderIdStr) {
     targets.to(`user_${riderIdStr}`);
+  }
+  if (driverIdStr) {
+    targets.to(`user_${driverIdStr}`);
   }
   targets.emit(event, payload);
 }

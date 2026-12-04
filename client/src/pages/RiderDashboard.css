@@ -1232,6 +1232,123 @@
   color: #FFFFFF;
 }
 
+/* PERMANENT DROP-OFF & EARLY-END CONFIRMATION CARD */
+.dropoff-guard-card {
+  margin-top: 10px;
+  margin-bottom: 10px;
+  border: 1.5px solid #C7D2FE;
+  background: #EEF2FF;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dropoff-guard-card.is-early {
+  background: #FFFBEB;
+  border-color: #FCD34D;
+}
+
+.dropoff-guard-card.is-rejected {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+}
+
+.dgc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dgc-top strong {
+  display: block;
+  font-size: 12px;
+  color: #0A194E;
+}
+
+.dropoff-guard-card.is-early .dgc-top strong {
+  color: #92400E;
+}
+
+.dropoff-guard-card.is-rejected .dgc-top strong {
+  color: #991B1B;
+}
+
+.dgc-top small {
+  display: block;
+  font-size: 11px;
+  color: #475569;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.dgc-otp-pill {
+  background: #FFFFFF;
+  border: 1.5px solid #0A194E;
+  border-radius: 10px;
+  padding: 4px 10px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.dgc-otp-pill span {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  color: #64748B;
+  letter-spacing: 0.05em;
+}
+
+.dgc-otp-pill strong {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: #0A194E;
+}
+
+.dgc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dgc-btn-approve {
+  background: #138808;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dgc-btn-approve:hover {
+  opacity: 0.92;
+}
+
+.dgc-btn-reject {
+  background: #FFFFFF;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dgc-btn-reject:hover {
+  background: #FEF2F2;
+}
+
+.dgc-btn-approve:disabled,
+.dgc-btn-reject:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .share-trip-box {
   display: flex;
   justify-content: center;

@@ -439,3 +439,115 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+.avatar-inner-circle.captain-pink {
+  background: linear-gradient(135deg, #EC4899 0%, #BE185D 100%);
+}
+
+.drawer-woman-pill {
+  display: inline-block;
+  margin-left: 6px;
+  background: #FCE7F3;
+  color: #9D174D;
+  border: 1px solid #F9A8D4;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
+.driver-profile-stats {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 12px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+
+.dps-cell {
+  text-align: center;
+}
+
+.dps-cell small {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748B;
+}
+
+.dps-cell strong {
+  display: block;
+  font-size: 15px;
+  color: #0A194E;
+  margin-top: 2px;
+}
+
+.dps-cell strong.duty-on {
+  color: #138808;
+}
+
+.dps-cell strong.duty-off {
+  color: #64748B;
+}
+
+.dps-div {
+  width: 1px;
+  height: 26px;
+  background: #E2E8F0;
+}
+
+.driver-payout-hero {
+  background: linear-gradient(135deg, #0A194E 0%, #1E3A8A 100%);
+  color: #FFFFFF;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.driver-payout-hero small {
+  display: block;
+  font-size: 11px;
+  color: #CBD5E1;
+}
+
+.driver-payout-hero strong {
+  display: block;
+  font-size: 28px;
+  margin: 4px 0;
+}
+
+.driver-payout-hero span {
+  display: block;
+  font-size: 11px;
+  color: #86EFAC;
+}
+
+.driver-sos-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.driver-sos-btn {
+  flex: 1;
+  text-align: center;
+  padding: 11px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.driver-sos-btn.police {
+  background: #DC2626;
+  color: #FFFFFF;
+}
+
+.driver-sos-btn.med {
+  background: var(--color-primary-grad);
+  color: #FFFFFF;
+}

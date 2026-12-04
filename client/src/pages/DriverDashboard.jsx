@@ -70,6 +70,9 @@ export default function DriverDashboard() {
   const [deliveryPinInput, setDeliveryPinInput] = useState("");
   const [verifyingPin, setVerifyingPin] = useState(false);
   const [endingTrip, setEndingTrip] = useState(false);
+  const [dropCheckState, setDropCheckState] = useState(null);
+  const [endOtpInput, setEndOtpInput] = useState("");
+  const [verifyingEndOtp, setVerifyingEndOtp] = useState(false);
   const [chatMessages, setChatMessages] = useState([]);
 
   // Driver Earnings & Stats
@@ -176,6 +179,20 @@ export default function DriverDashboard() {
         };
         setActiveTrip(hydratedTrip);
         setChatMessages(Array.isArray(r.messages) ? r.messages : []);
+        if (r.endCompletionStatus === "pending_rider") {
+          setDropCheckState({
+            status: "pending_rider",
+            isEarlyDrop: Boolean(r.endIsEarlyDrop),
+            distanceRemainingKm: r.endRequestedDistanceKm || 0
+          });
+        } else if (r.endCompletionStatus === "rejected") {
+          setDropCheckState({
+            status: "rejected",
+            message: "Rider reported not at destination — continue trip."
+          });
+        } else {
+          setDropCheckState(null);
+        }
         setTripStage(r.status === "in_progress" ? "dropoff" : "pickup");
         socket.emit("join_ride_room", { rideId: r._id });
       }
@@ -245,11 +262,46 @@ export default function DriverDashboard() {
           setRoutePath([]);
           setChatMessages([]);
           setDeliveryPinInput("");
+          setDropCheckState(null);
+          setEndOtpInput("");
           setTripStage("pickup");
           showToast("Ride was cancelled by rider.", "info");
           return null;
         }
         return prev;
+      });
+    };
+
+    const handleEndTripRejected = (data) => {
+      setDropCheckState({
+        status: "rejected",
+        message:
+          data?.message ||
+          "Rider reported they have not been dropped at destination. Continue trip!"
+      });
+      setEndOtpInput("");
+      showToast("🚨 Rider did not confirm drop-off! Ride stays active.", "error");
+    };
+
+    const handleRideCompleted = (data) => {
+      setActiveTrip((prev) => {
+        if (!prev || (data?.rideId && prev.rideId !== data.rideId)) return prev;
+        simulatorRef.current.stop();
+        const payout = Number(data?.driverPayout || prev.fare || 54);
+        setLastEarned(payout);
+        setStats((st) => ({
+          ...st,
+          earnings: st.earnings + payout,
+          completedRides: st.completedRides + 1
+        }));
+        setRoutePath([]);
+        setChatMessages([]);
+        setDeliveryPinInput("");
+        setDropCheckState(null);
+        setEndOtpInput("");
+        setTripStage("completed");
+        showToast(`✅ Rider confirmed drop-off! +₹${payout} credited.`, "success");
+        return null;
       });
     };
 
@@ -269,6 +321,8 @@ export default function DriverDashboard() {
     socket.on("otp_verification_failed", handleOtpFailed);
     socket.on("ride_started_update", handleRideStarted);
     socket.on("ride_cancelled_update", handleRideCancelled);
+    socket.on("end_trip_rejected", handleEndTripRejected);
+    socket.on("ride_completed_update", handleRideCompleted);
     socket.on("receive_ride_message", handleReceiveMessage);
 
     const activeSim = simulatorRef.current;
@@ -280,6 +334,8 @@ export default function DriverDashboard() {
       socket.off("otp_verification_failed", handleOtpFailed);
       socket.off("ride_started_update", handleRideStarted);
       socket.off("ride_cancelled_update", handleRideCancelled);
+      socket.off("end_trip_rejected", handleEndTripRejected);
+      socket.off("ride_completed_update", handleRideCompleted);
       socket.off("receive_ride_message", handleReceiveMessage);
       activeSim.stop();
       socket.disconnect();
@@ -379,6 +435,8 @@ export default function DriverDashboard() {
     setActiveTrip(rideToAccept);
     setChatMessages([]);
     setDeliveryPinInput("");
+    setDropCheckState(null);
+    setEndOtpInput("");
     setTripStage("pickup");
     setEnteredOtp(["", "", "", ""]);
     showToast(
@@ -447,56 +505,94 @@ export default function DriverDashboard() {
 
   const handleEndTrip = async () => {
     if (endingTrip) return;
-    simulatorRef.current.stop();
     const rideId = activeTrip?.rideId;
     const fareEarned = activeTrip?.fare || 54;
 
     setEndingTrip(true);
     try {
-      if (rideId) {
-        if (activeTrip?.serviceMode === "parcel" && activeTrip?.parcelDetails?.deliveryPin) {
-          if (!deliveryPinInput.trim()) {
-            showToast("Enter the 4-digit Receiver Delivery PIN to confirm handover.", "warning");
-            return;
-          }
-          setVerifyingPin(true);
-          try {
-            await api.post(`/ride/${rideId}/verify-delivery-pin`, {
-              deliveryPin: deliveryPinInput.trim()
-            });
-          } catch (err) {
-            showToast(err.response?.data?.error || "Invalid Receiver Delivery PIN.", "error");
-            return;
-          } finally {
-            setVerifyingPin(false);
-          }
-        } else {
-          try {
-            await api.post(`/ride/${rideId}/complete`);
-          } catch {
-            socket.emit("end_trip", {
-              rideId,
-              driverId: user.id
-            });
-          }
+      if (rideId && activeTrip?.serviceMode === "parcel" && activeTrip?.parcelDetails?.deliveryPin) {
+        if (!deliveryPinInput.trim()) {
+          showToast("Enter the 4-digit Receiver Delivery PIN to confirm handover.", "warning");
+          return;
         }
+        setVerifyingPin(true);
+        try {
+          await api.post(`/ride/${rideId}/verify-delivery-pin`, {
+            deliveryPin: deliveryPinInput.trim()
+          });
+        } catch (err) {
+          showToast(err.response?.data?.error || "Invalid Receiver Delivery PIN.", "error");
+          return;
+        } finally {
+          setVerifyingPin(false);
+        }
+        simulatorRef.current.stop();
+        setLastEarned(fareEarned);
+        setStats((prev) => ({
+          ...prev,
+          earnings: prev.earnings + fareEarned,
+          completedRides: prev.completedRides + 1
+        }));
+        setActiveTrip(null);
+        setRoutePath([]);
+        setChatMessages([]);
+        setDeliveryPinInput("");
+        setTripStage("completed");
+        showToast(`Parcel delivered! +₹${fareEarned} credited.`, "success");
+        return;
       }
 
+      if (rideId) {
+        try {
+          const res = await api.post(`/ride/${rideId}/request-completion`, {
+            lat: driverLocationRef.current?.lat,
+            lng: driverLocationRef.current?.lng
+          });
+          setDropCheckState({
+            status: "pending_rider",
+            isEarlyDrop: Boolean(res.data?.isEarlyDrop),
+            distanceRemainingKm: res.data?.distanceRemainingKm || 0,
+            message: res.data?.message
+          });
+          showToast(res.data?.message || "Asked rider to confirm drop-off!", "info");
+        } catch (err) {
+          showToast(err.response?.data?.error || "Could not request drop-off confirmation.", "error");
+        }
+      }
+    } finally {
+      setEndingTrip(false);
+    }
+  };
+
+  const handleVerifyEndOtp = async () => {
+    const rideId = activeTrip?.rideId;
+    const fareEarned = activeTrip?.fare || 54;
+    if (!rideId || !endOtpInput.trim() || verifyingEndOtp) {
+      showToast("Enter the 4-digit Drop-Off OTP from the rider.", "warning");
+      return;
+    }
+
+    setVerifyingEndOtp(true);
+    try {
+      await api.post(`/ride/${rideId}/verify-end-otp`, { endOtp: endOtpInput.trim() });
+      simulatorRef.current.stop();
       setLastEarned(fareEarned);
       setStats((prev) => ({
         ...prev,
         earnings: prev.earnings + fareEarned,
         completedRides: prev.completedRides + 1
       }));
-
       setActiveTrip(null);
       setRoutePath([]);
       setChatMessages([]);
-      setDeliveryPinInput("");
+      setDropCheckState(null);
+      setEndOtpInput("");
       setTripStage("completed");
-      showToast(`Trip complete! +₹${fareEarned} credited.`, "success");
+      showToast(`Drop-Off OTP verified! +₹${fareEarned} credited.`, "success");
+    } catch (err) {
+      showToast(err.response?.data?.error || "Invalid Drop-Off OTP!", "error");
     } finally {
-      setEndingTrip(false);
+      setVerifyingEndOtp(false);
     }
   };
 
@@ -885,17 +981,53 @@ export default function DriverDashboard() {
                   </div>
                 )}
 
-                <button className="end-trip-btn" onClick={handleEndTrip} disabled={verifyingPin || endingTrip}>
-                  {verifyingPin
-                    ? "Verifying PIN..."
-                    : endingTrip
-                    ? "Completing..."
-                    : activeTrip.serviceMode === "parcel"
-                    ? "Verify PIN & Complete Delivery 📦"
-                    : activeTrip.paymentMethod === "cash"
-                    ? `Complete Trip & Collect Cash ₹${activeTrip.fare}`
-                    : `Complete Trip (₹${activeTrip.fare} Paid Online)`}
-                </button>
+                {activeTrip.serviceMode !== "parcel" && dropCheckState?.status === "rejected" && (
+                  <div className="driver-drop-rejected-banner">
+                    <strong>🚨 Rider reported NOT at destination</strong>
+                    <small>{dropCheckState.message}</small>
+                  </div>
+                )}
+
+                {activeTrip.serviceMode !== "parcel" && dropCheckState?.status === "pending_rider" ? (
+                  <div className="driver-end-otp-box">
+                    <strong>
+                      {dropCheckState.isEarlyDrop
+                        ? `⚠️ Early Drop-Off (${dropCheckState.distanceRemainingKm} km before destination)`
+                        : "⏳ Waiting for Rider Drop-Off Confirmation"}
+                    </strong>
+                    <small>
+                      Rider can confirm directly on their screen, or share their 4-digit Drop-Off OTP:
+                    </small>
+                    <div className="end-otp-input-row">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={4}
+                        placeholder="4-digit Drop OTP"
+                        value={endOtpInput}
+                        onChange={(e) => setEndOtpInput(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                      />
+                      <button
+                        type="button"
+                        className="verify-end-otp-btn"
+                        onClick={handleVerifyEndOtp}
+                        disabled={verifyingEndOtp}
+                      >
+                        {verifyingEndOtp ? "Checking..." : "Verify & End"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button className="end-trip-btn" onClick={handleEndTrip} disabled={verifyingPin || endingTrip}>
+                    {verifyingPin
+                      ? "Verifying PIN..."
+                      : endingTrip
+                      ? "Requesting Confirmation..."
+                      : activeTrip.serviceMode === "parcel"
+                      ? "Verify PIN & Complete Delivery 📦"
+                      : "Request Drop-Off Confirmation →"}
+                  </button>
+                )}
               </>
             )}
 
@@ -932,7 +1064,7 @@ export default function DriverDashboard() {
       {/* PROFILE DRAWER */}
       {showProfileDrawer && (
         <ProfileDrawer
-          user={{ ...user, rating: stats.rating, completedRides: stats.completedRides }}
+          user={{ ...user, rating: stats.rating, completedRides: stats.completedRides, isOnline }}
           walletBalance={stats.earnings}
           onUserUpdated={(updatedUser) => {
             setUser(updatedUser);

@@ -238,6 +238,8 @@ router.get("/track/:shareId", async (req, res) => {
       womenOnlyMode: Boolean(ride.womenOnlyMode),
       matchedWomanCaptain: Boolean(ride.matchedWomanCaptain),
       serviceMode: ride.serviceMode || "ride",
+      endCompletionStatus: ride.endCompletionStatus || "none",
+      endIsEarlyDrop: Boolean(ride.endIsEarlyDrop),
       parcelDetails: ride.serviceMode === "parcel"
         ? {
             category: ride.parcelDetails?.category || "Documents",
@@ -393,6 +395,165 @@ router.post("/:id/verify-delivery-pin", auth, async (req, res) => {
   } catch (error) {
     console.error("Verify delivery PIN error:", error);
     res.status(500).json({ error: "Failed to verify delivery PIN." });
+  }
+});
+
+// 12a. Driver Requests Drop-Off Confirmation (Checks distance to drop-off & sends OTP/prompt to Rider)
+router.post("/:id/request-completion", auth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const ride = await store.findRideById(id);
+    if (!ride) {
+      return res.status(404).json({ error: "Ride not found." });
+    }
+    if (ride.status !== "in_progress") {
+      return res.status(400).json({ error: "Ride must be in progress before requesting drop-off." });
+    }
+
+    const driverLat = Number(req.body.lat ?? ride.currentDriverLocation?.lat ?? ride.dropoffLocation?.lat);
+    const driverLng = Number(req.body.lng ?? ride.currentDriverLocation?.lng ?? ride.dropoffLocation?.lng);
+    const dropLat = Number(ride.dropoffLocation?.lat);
+    const dropLng = Number(ride.dropoffLocation?.lng);
+
+    const remainingKm =
+      Number.isFinite(driverLat) && Number.isFinite(dropLat)
+        ? calculateDistance(driverLat, driverLng, dropLat, dropLng)
+        : 0;
+    const isEarlyDrop = remainingKm > 0.35;
+    const endOtp = Math.floor(1000 + Math.random() * 9000).toString();
+
+    await store.updateRide(id, {
+      endOtp,
+      endCompletionStatus: "pending_rider",
+      endRequestedDistanceKm: remainingKm,
+      endIsEarlyDrop: isEarlyDrop
+    });
+
+    const io = req.app.get("io");
+    const riderIdStr = ride.riderId?._id ? ride.riderId._id.toString() : ride.riderId?.toString();
+    const driverIdStr = ride.driverId?._id ? ride.driverId._id.toString() : ride.driverId?.toString();
+
+    if (io) {
+      const targets = io.to(`ride_${id}`);
+      if (riderIdStr) targets.to(`user_${riderIdStr}`);
+      targets.emit("end_trip_confirmation_required", {
+        rideId: id,
+        endOtp,
+        isEarlyDrop,
+        distanceRemainingKm: remainingKm,
+        dropoffAddress: ride.dropoffAddress
+      });
+    }
+
+    res.status(200).json({
+      message: isEarlyDrop
+        ? `Early drop-off detected (${remainingKm} km before destination). Waiting for rider confirmation or Drop-Off OTP.`
+        : "At destination! Waiting for rider confirmation or Drop-Off OTP.",
+      endCompletionStatus: "pending_rider",
+      isEarlyDrop,
+      distanceRemainingKm: remainingKm,
+      driverId: driverIdStr
+    });
+  } catch (error) {
+    console.error("Request completion error:", error);
+    res.status(500).json({ error: "Failed to request trip completion." });
+  }
+});
+
+// 12b. Rider Responds to Drop-Off Check (Approve -> Complete, Reject -> Keep Live Tracking Active)
+router.post("/:id/respond-completion", auth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { action } = req.body; // "approve" | "reject"
+    const ride = await store.findRideById(id);
+    if (!ride) {
+      return res.status(404).json({ error: "Ride not found." });
+    }
+    if (["completed", "cancelled"].includes(ride.status)) {
+      return res.status(200).json({ message: `Ride already ${ride.status}.`, ride });
+    }
+
+    const io = req.app.get("io");
+    const clearSheRideTimer = req.app.get("clearSheRideTimer");
+    const riderIdStr = ride.riderId?._id ? ride.riderId._id.toString() : ride.riderId?.toString();
+    const driverIdStr = ride.driverId?._id ? ride.driverId._id.toString() : ride.driverId?.toString();
+
+    if (action === "approve") {
+      await store.updateRide(id, {
+        endCompletionStatus: "approved",
+        endOtp: ""
+      });
+      const result = await settleAndCompleteRide(id, driverIdStr, io, clearSheRideTimer);
+      return res.status(200).json({
+        message: "Drop-off confirmed! Trip completed.",
+        ride: result.ride,
+        receipt: result.payload
+      });
+    }
+
+    // Option 2: Rider did NOT reach desired destination -> Keep ride active & live tracking running!
+    const updatedRide = await store.updateRide(id, {
+      endCompletionStatus: "rejected",
+      endOtp: ""
+    });
+
+    if (io) {
+      const targets = io.to(`ride_${id}`);
+      if (riderIdStr) targets.to(`user_${riderIdStr}`);
+      if (driverIdStr) targets.to(`user_${driverIdStr}`);
+      targets.emit("end_trip_rejected", {
+        rideId: id,
+        endCompletionStatus: "rejected",
+        message: "Rider reported they have not been dropped at destination. Trip & live tracking remain active!"
+      });
+    }
+
+    res.status(200).json({
+      message: "Ride stays active and live location tracking continues.",
+      ride: updatedRide
+    });
+  } catch (error) {
+    console.error("Respond completion error:", error);
+    res.status(500).json({ error: "Failed to respond to completion prompt." });
+  }
+});
+
+// 12c. Driver Verifies Rider's 4-Digit Drop-Off OTP to Complete Early/Destination Drop
+router.post("/:id/verify-end-otp", auth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { endOtp } = req.body;
+    const ride = await store.findRideById(id);
+    if (!ride) {
+      return res.status(404).json({ error: "Ride not found." });
+    }
+    if (ride.status !== "in_progress") {
+      return res.status(400).json({ error: "Ride is not currently in progress." });
+    }
+    if (ride.endCompletionStatus !== "pending_rider" || !ride.endOtp) {
+      return res.status(400).json({ error: "Ask the rider or trigger Drop-Off Check first." });
+    }
+    if (String(ride.endOtp).trim() !== String(endOtp || "").trim()) {
+      return res.status(400).json({ error: "Invalid Drop-Off OTP! Confirm the 4-digit code with the rider." });
+    }
+
+    await store.updateRide(id, {
+      endCompletionStatus: "approved",
+      endOtp: ""
+    });
+
+    const io = req.app.get("io");
+    const clearSheRideTimer = req.app.get("clearSheRideTimer");
+    const result = await settleAndCompleteRide(id, req.user.id, io, clearSheRideTimer);
+
+    res.status(200).json({
+      message: "Drop-Off OTP verified! Trip completed.",
+      ride: result.ride,
+      receipt: result.payload
+    });
+  } catch (error) {
+    console.error("Verify end OTP error:", error);
+    res.status(500).json({ error: "Failed to verify Drop-Off OTP." });
   }
 });
 

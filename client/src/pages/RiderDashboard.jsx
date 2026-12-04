@@ -78,6 +78,8 @@ export default function RiderDashboard() {
     deliveryPin: ""
   });
   const [chatMessages, setChatMessages] = useState([]);
+  const [endConfirmation, setEndConfirmation] = useState(null);
+  const [respondingCompletion, setRespondingCompletion] = useState(false);
 
   const serviceModeRef = useRef("ride");
   useEffect(() => {
@@ -269,6 +271,19 @@ export default function RiderDashboard() {
         if (Array.isArray(r.messages)) {
           setChatMessages(r.messages);
         }
+        if (r.endCompletionStatus === "pending_rider") {
+          setEndConfirmation({
+            status: "pending_rider",
+            endOtp: r.endOtp,
+            isEarlyDrop: Boolean(r.endIsEarlyDrop),
+            distanceRemainingKm: r.endRequestedDistanceKm || 0,
+            dropoffAddress: r.dropoffAddress
+          });
+        } else if (r.endCompletionStatus === "rejected") {
+          setEndConfirmation({ status: "rejected", dropoffAddress: r.dropoffAddress });
+        } else {
+          setEndConfirmation(null);
+        }
         if (r.driverId) {
           setDriverInfo({
             driverName: r.driverId.name,
@@ -343,6 +358,7 @@ export default function RiderDashboard() {
 
     socket.on("ride_completed_update", (data) => {
       setRideStatus("completed");
+      setEndConfirmation(null);
       const meta = rideMetaRef.current;
       if (data.updatedRiderStats) {
         setWalletBalance(data.updatedRiderStats.walletBalance);
@@ -380,9 +396,38 @@ export default function RiderDashboard() {
       setDriverInfo(null);
       setDriverLocation(null);
       setChatMessages([]);
+      setEndConfirmation(null);
       setSheRideNotice("");
       setSheRideStrictWaiting(false);
       showToast("Ride cancelled.", "info");
+    });
+
+    socket.on("end_trip_confirmation_required", (data) => {
+      setEndConfirmation({
+        status: "pending_rider",
+        endOtp: data.endOtp,
+        isEarlyDrop: Boolean(data.isEarlyDrop),
+        distanceRemainingKm: data.distanceRemainingKm || 0,
+        dropoffAddress: data.dropoffAddress
+      });
+      setSheetCollapsed(false);
+      showToast(
+        data.isEarlyDrop
+          ? "⚠️ Driver requested to end ride before destination — please confirm!"
+          : "🏁 Have you reached your destination? Please confirm.",
+        "warning"
+      );
+    });
+
+    socket.on("end_trip_rejected", (data) => {
+      setEndConfirmation({
+        status: "rejected",
+        dropoffAddress: rideMetaRef.current.destination
+      });
+      showToast(
+        data.message || "🛡️ Ride stays active & live tracking continues.",
+        "info"
+      );
     });
 
     socket.on("receive_ride_message", ({ rideId: msgRideId, message }) => {
@@ -406,6 +451,8 @@ export default function RiderDashboard() {
       socket.off("ride_started_update");
       socket.off("ride_completed_update");
       socket.off("ride_cancelled_update");
+      socket.off("end_trip_confirmation_required");
+      socket.off("end_trip_rejected");
       socket.off("receive_ride_message");
       socket.disconnect();
     };
@@ -457,6 +504,19 @@ export default function RiderDashboard() {
               rating: r.driverId.rating,
               verifiedWomanCaptain: Boolean(r.driverId.verifiedWomanCaptain || r.matchedWomanCaptain)
             });
+          }
+        }
+        if (r.status === "in_progress") {
+          if (r.endCompletionStatus === "pending_rider") {
+            setEndConfirmation({
+              status: "pending_rider",
+              endOtp: r.endOtp,
+              isEarlyDrop: Boolean(r.endIsEarlyDrop),
+              distanceRemainingKm: r.endRequestedDistanceKm || 0,
+              dropoffAddress: r.dropoffAddress
+            });
+          } else if (r.endCompletionStatus === "rejected") {
+            setEndConfirmation({ status: "rejected", dropoffAddress: r.dropoffAddress });
           }
         }
       } catch {
@@ -685,6 +745,46 @@ export default function RiderDashboard() {
       showToast("Ride cancelled.", "info");
     } catch {
       showToast("Could not cancel ride. Please try again.", "error");
+    }
+  };
+
+  const handleRespondCompletion = async (action) => {
+    if (!activeRideId || respondingCompletion) return;
+    setRespondingCompletion(true);
+    try {
+      const res = await api.post(`/ride/${activeRideId}/respond-completion`, { action });
+      if (action === "approve") {
+        setEndConfirmation(null);
+        const receipt = res.data?.receipt;
+        if (receipt) {
+          setRideStatus("completed");
+          setCompletedRideData({
+            rideId: receipt.rideId || activeRideId,
+            fare: receipt.fare,
+            originalFare: receipt.originalFare,
+            discountAmount: receipt.discountAmount,
+            streakBonusAwarded: receipt.streakBonusAwarded,
+            fareBreakdown: receipt.fareBreakdown,
+            paymentMethod: receipt.paymentMethod || paymentMethod,
+            transactionId: receipt.transactionId,
+            pickupAddress: receipt.pickupAddress || pickupLabel,
+            dropoffAddress: receipt.dropoffAddress || destination,
+            distanceKm: receipt.distanceKm,
+            serviceMode: receipt.serviceMode || serviceMode,
+            parcelDetails: receipt.parcelDetails || null,
+            driverName: receipt.driverName || driverInfo?.driverName
+          });
+          setShowReceipt(true);
+          refreshOffers();
+        }
+      } else {
+        setEndConfirmation({ status: "rejected", dropoffAddress: destination });
+        showToast("🛡️ Ride stays active & live tracking URL keeps running!", "info");
+      }
+    } catch {
+      showToast("Could not update drop-off status. Try again.", "error");
+    } finally {
+      setRespondingCompletion(false);
     }
   };
 
@@ -1302,6 +1402,65 @@ export default function RiderDashboard() {
               peerName={driverInfo.driverName?.split(" ")[0] || "Captain"}
               onSendMessage={handleSendChatMessage}
             />
+
+            {/* Permanent Drop-Off / Early-End Confirmation Card during active trip */}
+            {rideStatus === "in_progress" && serviceMode !== "parcel" && (
+              <div
+                className={`dropoff-guard-card ${
+                  endConfirmation?.status === "pending_rider" && endConfirmation.isEarlyDrop
+                    ? "is-early"
+                    : endConfirmation?.status === "rejected"
+                    ? "is-rejected"
+                    : ""
+                }`}
+              >
+                <div className="dgc-top">
+                  <div>
+                    <strong>
+                      {endConfirmation?.status === "pending_rider" && endConfirmation.isEarlyDrop
+                        ? "⚠️ Why are you leaving before destination?"
+                        : "🏁 Have you reached your desired location?"}
+                    </strong>
+                    <small>
+                      {endConfirmation?.status === "pending_rider" && endConfirmation.isEarlyDrop
+                        ? `Captain tried to end ~${endConfirmation.distanceRemainingKm} km before ${endConfirmation.dropoffAddress || destination}.`
+                        : endConfirmation?.status === "rejected"
+                        ? "🛡️ Ride & live tracking URL stay ACTIVE. Continue to your destination."
+                        : `Destination: ${destination}`}
+                    </small>
+                  </div>
+                  {endConfirmation?.status === "pending_rider" && endConfirmation.endOtp && (
+                    <div className="dgc-otp-pill">
+                      <span>DROP OTP</span>
+                      <strong>{endConfirmation.endOtp}</strong>
+                    </div>
+                  )}
+                </div>
+
+                <div className="dgc-actions">
+                  <button
+                    type="button"
+                    className="dgc-btn-approve"
+                    disabled={respondingCompletion}
+                    onClick={() => handleRespondCompletion("approve")}
+                  >
+                    {endConfirmation?.status === "pending_rider" && endConfirmation.isEarlyDrop
+                      ? "✓ I want to leave here only"
+                      : "✓ Yes, reached destination"}
+                  </button>
+                  <button
+                    type="button"
+                    className="dgc-btn-reject"
+                    disabled={respondingCompletion}
+                    onClick={() => handleRespondCompletion("reject")}
+                  >
+                    {endConfirmation?.status === "pending_rider" && endConfirmation.isEarlyDrop
+                      ? "🚨 Driver did not drop me at destination"
+                      : "🛡️ No, not dropped at destination"}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Live Share & Safety Actions */}
             <div className="live-action-buttons">

@@ -15,7 +15,11 @@ export default function ProfileDrawer({
   onClose
 }) {
   const showToast = useToast();
-  const [subView, setSubView] = useState("main"); // "main" | "rides" | "help" | "notifications" | "settings"
+  const isDriver = user.role === "driver";
+  const isWomanCaptain = Boolean(
+    isDriver && (user.verifiedWomanCaptain || user.gender === "female")
+  );
+  const [subView, setSubView] = useState("main"); // "main" | "rides" | "help" | "notifications" | "settings" | "earnings" | "vehicle" | "safety"
   const [rides, setRides] = useState([]);
   const [loadingRides, setLoadingRides] = useState(false);
   const [toppingUp, setToppingUp] = useState(false);
@@ -32,9 +36,10 @@ export default function ProfileDrawer({
     activePass: null
   };
 
-  const displayRating = Number(user.rating || 4.9).toFixed(2);
+  const driverEarnings = walletBalance ?? user.earnings ?? 420;
+  const displayRating = Number(user.rating || (isDriver ? 4.8 : 4.9)).toFixed(2);
   const displayPhone = user.phone || "+91 98123 45678";
-  const referralCode = `${(user.name || "RIDE").split(" ")[0].toUpperCase()}50`;
+  const referralCode = `${(user.name || "RIDE").split(" ")[0].toUpperCase()}${isDriver ? "CAP250" : "50"}`;
 
   const handleOpenMyRides = async () => {
     setSubView("rides");
@@ -96,14 +101,14 @@ export default function ProfileDrawer({
               ← Back
             </button>
           ) : (
-            <h2>Profile</h2>
+            <h2>{isDriver ? "Captain Profile" : "Profile"}</h2>
           )}
           <button type="button" className="profile-close-btn" onClick={onClose} aria-label="Close Profile">
             ✕
           </button>
         </div>
 
-        {/* MAIN PROFILE VIEW (MATCHING REFERENCE SCREENSHOT LAYOUT) */}
+        {/* MAIN PROFILE VIEW */}
         {subView === "main" && (
           <div className="profile-scroll-body">
             {/* Identity & Rating Summary Card */}
@@ -114,13 +119,20 @@ export default function ProfileDrawer({
                     <circle cx="26" cy="26" r="23" className="ring-bg" />
                     <circle cx="26" cy="26" r="23" className="ring-fg" />
                   </svg>
-                  <div className="avatar-inner-circle">
+                  <div className={`avatar-inner-circle ${isWomanCaptain ? "captain-pink" : ""}`}>
                     {user.name?.charAt(0)?.toUpperCase() || "U"}
                   </div>
                 </div>
                 <div className="identity-info">
-                  <strong>{user.name || "Rider"}</strong>
-                  <span>{displayPhone}</span>
+                  <strong>
+                    {user.name || (isDriver ? "Captain" : "Rider")}
+                    {isWomanCaptain && <span className="drawer-woman-pill">🌸 SheRide</span>}
+                  </strong>
+                  <span>
+                    {isDriver
+                      ? `${user.vehicleType || "Auto"} · ${user.vehicleNumber || "PB 11 AT 4521"}`
+                      : displayPhone}
+                  </span>
                 </div>
                 <span className="row-chevron">›</span>
               </div>
@@ -130,88 +142,198 @@ export default function ProfileDrawer({
               <button
                 type="button"
                 className="rating-summary-row"
-                onClick={() => showToast(`Your RideConnect rating is ${displayRating} ★`, "info")}
+                onClick={() =>
+                  showToast(
+                    isDriver
+                      ? `Captain rating: ${displayRating} ★ · Verified Safe Partner`
+                      : `Your RideConnect rating is ${displayRating} ★`,
+                    "info"
+                  )
+                }
               >
                 <span className="star-badge-icon">★</span>
-                <span className="rating-text">{displayRating} My Rating</span>
+                <span className="rating-text">
+                  {displayRating} {isDriver ? "Captain Rating" : "My Rating"}
+                </span>
                 <span className="row-chevron">›</span>
               </button>
             </div>
 
-            {/* Clean List Menu */}
-            <div className="profile-menu-card">
-              <button type="button" className="profile-menu-row" onClick={() => setSubView("help")}>
-                <span className="menu-icon">❓</span>
-                <div className="menu-text">
-                  <strong>Help</strong>
+            {/* DRIVER SNAPSHOT STRIP */}
+            {isDriver && (
+              <div className="driver-profile-stats">
+                <div className="dps-cell">
+                  <small>Earnings</small>
+                  <strong>₹{driverEarnings}</strong>
                 </div>
-                <span className="row-chevron">›</span>
-              </button>
-
-              <button type="button" className="profile-menu-row" onClick={handleTopUp} disabled={toppingUp}>
-                <span className="menu-icon">💳</span>
-                <div className="menu-text">
-                  <strong>Payment & Wallet</strong>
-                  <small>₹{walletBalance ?? riderStatus.walletBalance} available · Tap to +₹200</small>
+                <div className="dps-div"></div>
+                <div className="dps-cell">
+                  <small>Trips</small>
+                  <strong>{user.completedRides || 0}</strong>
                 </div>
-                <span className="row-chevron">›</span>
-              </button>
-
-              <button type="button" className="profile-menu-row" onClick={handleOpenMyRides}>
-                <span className="menu-icon">🕒</span>
-                <div className="menu-text">
-                  <strong>My Rides</strong>
-                  <small>{riderStatus.completedRides} completed trips</small>
+                <div className="dps-div"></div>
+                <div className="dps-cell">
+                  <small>Duty</small>
+                  <strong className={user.isOnline ? "duty-on" : "duty-off"}>
+                    {user.isOnline ? "● Online" : "○ Offline"}
+                  </strong>
                 </div>
-                <span className="row-chevron">›</span>
-              </button>
+              </div>
+            )}
 
-              <button
-                type="button"
-                className="profile-menu-row"
-                onClick={() => {
-                  onClose();
-                  onOpenSosModal?.();
-                }}
-              >
-                <span className="menu-icon">🛡️</span>
-                <div className="menu-text">
-                  <strong>Safety</strong>
-                  <small>4-Digit OTP, SOS & Live Share</small>
-                </div>
-                <span className="row-chevron">›</span>
-              </button>
+            {/* ROLE-AWARE LIST MENU */}
+            {isDriver ? (
+              <div className="profile-menu-card">
+                <button type="button" className="profile-menu-row" onClick={() => setSubView("earnings")}>
+                  <span className="menu-icon">💰</span>
+                  <div className="menu-text">
+                    <strong>Earnings & Bank Payouts</strong>
+                    <small className="green-sub">₹{driverEarnings} available · 0% pass fee cut</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
 
-              <button type="button" className="profile-menu-row" onClick={handleRefer}>
-                <span className="menu-icon">🎁</span>
-                <div className="menu-text">
-                  <strong>Refer and Earn</strong>
-                  <small className="green-sub">Get ₹50 · Code: {referralCode}</small>
-                </div>
-                <span className="row-chevron">›</span>
-              </button>
+                <button type="button" className="profile-menu-row" onClick={() => setSubView("vehicle")}>
+                  <span className="menu-icon">🚘</span>
+                  <div className="menu-text">
+                    <strong>Vehicle & KYC Documents</strong>
+                    <small>{user.vehicleType || "Auto"} · {user.vehicleNumber || "PB 11 AT 4521"} · Verified</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
 
-              <button
-                type="button"
-                className="profile-menu-row"
-                onClick={() => {
-                  if (onOpenPassModal) {
+                <button type="button" className="profile-menu-row" onClick={handleOpenMyRides}>
+                  <span className="menu-icon">🕒</span>
+                  <div className="menu-text">
+                    <strong>Completed Trips & Parcels</strong>
+                    <small>{user.completedRides || 0} completed trips</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+
+                <button type="button" className="profile-menu-row" onClick={() => setSubView("safety")}>
+                  <span className="menu-icon">🛡️</span>
+                  <div className="menu-text">
+                    <strong>Captain Safety & SOS</strong>
+                    <small>Start OTP, Drop-Off Check & 112/108</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="profile-menu-row"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(referralCode);
+                    showToast(`Captain code ${referralCode} copied! Refer a driver to earn ₹250.`, "success");
+                  }}
+                >
+                  <span className="menu-icon">🎁</span>
+                  <div className="menu-text">
+                    <strong>Refer a Captain</strong>
+                    <small className="green-sub">Earn ₹250 bonus · Code: {referralCode}</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+
+                <button type="button" className="profile-menu-row" onClick={() => setSubView("help")}>
+                  <span className="menu-icon">❓</span>
+                  <div className="menu-text">
+                    <strong>Captain Help & Support</strong>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+
+                <button type="button" className="profile-menu-row" onClick={() => setSubView("notifications")}>
+                  <span className="menu-icon">🔔</span>
+                  <div className="menu-text">
+                    <strong>Captain Alerts</strong>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+
+                <button type="button" className="profile-menu-row" onClick={() => setSubView("settings")}>
+                  <span className="menu-icon">⚙️</span>
+                  <div className="menu-text">
+                    <strong>Captain Settings</strong>
+                    <small>{isWomanCaptain ? "Verified Woman Captain active" : "Profile & SheRide status"}</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+              </div>
+            ) : (
+              <div className="profile-menu-card">
+                <button type="button" className="profile-menu-row" onClick={() => setSubView("help")}>
+                  <span className="menu-icon">❓</span>
+                  <div className="menu-text">
+                    <strong>Help</strong>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+
+                <button type="button" className="profile-menu-row" onClick={handleTopUp} disabled={toppingUp}>
+                  <span className="menu-icon">💳</span>
+                  <div className="menu-text">
+                    <strong>Payment & Wallet</strong>
+                    <small>₹{walletBalance ?? riderStatus.walletBalance} available · Tap to +₹200</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+
+                <button type="button" className="profile-menu-row" onClick={handleOpenMyRides}>
+                  <span className="menu-icon">🕒</span>
+                  <div className="menu-text">
+                    <strong>My Rides</strong>
+                    <small>{riderStatus.completedRides} completed trips</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="profile-menu-row"
+                  onClick={() => {
                     onClose();
-                    onOpenPassModal();
-                  } else {
-                    showToast(`${riderStatus.loyalty?.badge} · ₹${riderStatus.totalSavings} saved!`, "info");
-                  }
-                }}
-              >
-                <span className="menu-icon">🏅</span>
-                <div className="menu-text">
-                  <strong>My Rewards</strong>
-                  <small>{riderStatus.loyalty?.tier} · Saved ₹{riderStatus.totalSavings}</small>
-                </div>
-                <span className="row-chevron">›</span>
-              </button>
+                    onOpenSosModal?.();
+                  }}
+                >
+                  <span className="menu-icon">🛡️</span>
+                  <div className="menu-text">
+                    <strong>Safety</strong>
+                    <small>4-Digit OTP, SOS & Live Share</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
 
-              {user.role !== "driver" && (
+                <button type="button" className="profile-menu-row" onClick={handleRefer}>
+                  <span className="menu-icon">🎁</span>
+                  <div className="menu-text">
+                    <strong>Refer and Earn</strong>
+                    <small className="green-sub">Get ₹50 · Code: {referralCode}</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="profile-menu-row"
+                  onClick={() => {
+                    if (onOpenPassModal) {
+                      onClose();
+                      onOpenPassModal();
+                    } else {
+                      showToast(`${riderStatus.loyalty?.badge} · ₹${riderStatus.totalSavings} saved!`, "info");
+                    }
+                  }}
+                >
+                  <span className="menu-icon">🏅</span>
+                  <div className="menu-text">
+                    <strong>My Rewards</strong>
+                    <small>{riderStatus.loyalty?.tier} · Saved ₹{riderStatus.totalSavings}</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+
                 <button
                   type="button"
                   className="profile-menu-row"
@@ -229,44 +351,44 @@ export default function ProfileDrawer({
                   </div>
                   <span className="row-chevron">›</span>
                 </button>
-              )}
 
-              <button
-                type="button"
-                className="profile-menu-row"
-                onClick={() => {
-                  if (onOpenPassModal) {
-                    onClose();
-                    onOpenPassModal();
-                  } else {
-                    showToast(`Wallet Balance: ₹${walletBalance ?? riderStatus.walletBalance}`, "info");
-                  }
-                }}
-              >
-                <span className="menu-icon">🪙</span>
-                <div className="menu-text">
-                  <strong>RideCoins</strong>
-                  <small>₹{walletBalance ?? riderStatus.walletBalance} wallet credits</small>
-                </div>
-                <span className="row-chevron">›</span>
-              </button>
+                <button
+                  type="button"
+                  className="profile-menu-row"
+                  onClick={() => {
+                    if (onOpenPassModal) {
+                      onClose();
+                      onOpenPassModal();
+                    } else {
+                      showToast(`Wallet Balance: ₹${walletBalance ?? riderStatus.walletBalance}`, "info");
+                    }
+                  }}
+                >
+                  <span className="menu-icon">🪙</span>
+                  <div className="menu-text">
+                    <strong>RideCoins</strong>
+                    <small>₹{walletBalance ?? riderStatus.walletBalance} wallet credits</small>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
 
-              <button type="button" className="profile-menu-row" onClick={() => setSubView("notifications")}>
-                <span className="menu-icon">🔔</span>
-                <div className="menu-text">
-                  <strong>Notifications</strong>
-                </div>
-                <span className="row-chevron">›</span>
-              </button>
+                <button type="button" className="profile-menu-row" onClick={() => setSubView("notifications")}>
+                  <span className="menu-icon">🔔</span>
+                  <div className="menu-text">
+                    <strong>Notifications</strong>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
 
-              <button type="button" className="profile-menu-row" onClick={() => setSubView("settings")}>
-                <span className="menu-icon">⚙️</span>
-                <div className="menu-text">
-                  <strong>Settings</strong>
-                </div>
-                <span className="row-chevron">›</span>
-              </button>
-            </div>
+                <button type="button" className="profile-menu-row" onClick={() => setSubView("settings")}>
+                  <span className="menu-icon">⚙️</span>
+                  <div className="menu-text">
+                    <strong>Settings</strong>
+                  </div>
+                  <span className="row-chevron">›</span>
+                </button>
+              </div>
+            )}
 
             {/* Bottom Partner Banner (from reference screenshot 2) */}
             {user.role !== "driver" ? (
@@ -306,26 +428,103 @@ export default function ProfileDrawer({
           </div>
         )}
 
-        {/* SUBVIEW: MY RIDES HISTORY */}
+        {/* SUBVIEW: DRIVER EARNINGS & BANK PAYOUT */}
+        {subView === "earnings" && (
+          <div className="profile-subview">
+            <h3>💰 Earnings & Bank Payouts</h3>
+            <div className="driver-payout-hero">
+              <small>Available Payout Balance</small>
+              <strong>₹{driverEarnings}</strong>
+              <span>Instant IMPS transfer · Zero commission cut on RidePass trips</span>
+            </div>
+            <div className="info-panel-card">
+              <strong>Linked Settlement Account</strong>
+              <p>ICICI Bank ·••• 4521 · Instant UPI Settlement Active</p>
+            </div>
+            <div className="info-panel-card">
+              <strong>Trip Volume</strong>
+              <p>{user.completedRides || 0} completed trips · Rating ★ {displayRating}</p>
+            </div>
+            <button
+              type="button"
+              className="save-pref-btn"
+              onClick={() =>
+                showToast(`Instant payout request of ₹${driverEarnings} sent to bank ••4521!`, "success")
+              }
+            >
+              Withdraw ₹{driverEarnings} to Bank →
+            </button>
+          </div>
+        )}
+
+        {/* SUBVIEW: DRIVER VEHICLE & KYC DOCUMENTS */}
+        {subView === "vehicle" && (
+          <div className="profile-subview">
+            <h3>🚘 Vehicle & KYC Documents</h3>
+            <div className="info-panel-card">
+              <strong>Vehicle Model & Plate</strong>
+              <p>{user.vehicleType || "Auto"} · {user.vehicleNumber || "PB 11 AT 4521"}</p>
+            </div>
+            <div className="info-panel-card">
+              <strong>Driving License & KYC</strong>
+              <p style={{ color: "#138808", fontWeight: 700 }}>✓ Aadhaar & Commercial DL Verified</p>
+            </div>
+            <div className="info-panel-card">
+              <strong>RC & Motor Insurance</strong>
+              <p style={{ color: "#138808", fontWeight: 700 }}>✓ Active & Valid for City Dispatch</p>
+            </div>
+            <div className="info-panel-card">
+              <strong>SheRide Verification Status</strong>
+              <p>
+                {isWomanCaptain
+                  ? "🌸 Verified Woman Captain — eligible for priority SheRide alerts."
+                  : "Standard Verified Captain Pool"}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* SUBVIEW: DRIVER SAFETY */}
+        {subView === "safety" && (
+          <div className="profile-subview">
+            <h3>🛡️ Captain Safety & Protocols</h3>
+            <div className="info-panel-card">
+              <strong>Two-Way Zero-Trust OTP</strong>
+              <p>Verify the Rider&apos;s 4-digit Start OTP at pickup and obtain Drop-Off confirmation or OTP before ending.</p>
+            </div>
+            <div className="info-panel-card">
+              <strong>Privacy Protection</strong>
+              <p>Rider numbers stay masked; coordinate safely using pre-trip quick chat.</p>
+            </div>
+            <div className="driver-sos-row">
+              <a href="tel:112" className="driver-sos-btn police">📞 Call Police (112)</a>
+              <a href="tel:108" className="driver-sos-btn med">🚑 Medical (108)</a>
+            </div>
+          </div>
+        )}
+
+        {/* SUBVIEW: MY RIDES / TRIPS HISTORY */}
         {subView === "rides" && (
           <div className="profile-subview">
-            <h3>🕒 My Past Rides</h3>
+            <h3>{isDriver ? "🕒 Completed Trips & Payouts" : "🕒 My Past Rides"}</h3>
             {loadingRides ? (
-              <p className="subview-muted">Loading ride history...</p>
+              <p className="subview-muted">Loading trip history...</p>
             ) : rides.length === 0 ? (
-              <p className="subview-muted">No completed rides yet. Book your first ride!</p>
+              <p className="subview-muted">
+                {isDriver ? "No completed trips recorded yet. Accept a ride to earn!" : "No completed rides yet. Book your first ride!"}
+              </p>
             ) : (
               <div className="history-list">
                 {rides.map((r) => (
                   <div key={r._id} className="history-card">
                     <div className="hc-top">
                       <span className="hc-veh">
-                        {r.serviceMode === "parcel"
-                          ? "📦 Parcel · "
-                          : ""}
+                        {r.serviceMode === "parcel" ? "📦 Parcel · " : ""}
                         {r.vehicleType === "Bike" ? "🏍️" : r.vehicleType === "Cab" ? "🚕" : "🛺"} {r.vehicleType}
                       </span>
-                      <strong className="hc-fare">₹{r.fare}</strong>
+                      <strong className="hc-fare">
+                        {isDriver ? `+₹${r.originalFare || r.fare}` : `₹${r.fare}`}
+                      </strong>
                     </div>
                     <div className="hc-route">
                       <div><span className="dot-g">●</span> {r.pickupAddress}</div>
@@ -333,7 +532,10 @@ export default function ProfileDrawer({
                     </div>
                     <div className="hc-meta">
                       <span>{new Date(r.createdAt).toLocaleDateString()}</span>
-                      {r.discountAmount > 0 && <span className="hc-saved">Saved ₹{r.discountAmount}</span>}
+                      {!isDriver && r.discountAmount > 0 && (
+                        <span className="hc-saved">Saved ₹{r.discountAmount}</span>
+                      )}
+                      {isDriver && <span className="hc-saved">Paid ({r.paymentMethod || "UPI"})</span>}
                     </div>
                   </div>
                 ))}
@@ -345,34 +547,72 @@ export default function ProfileDrawer({
         {/* SUBVIEW: HELP */}
         {subView === "help" && (
           <div className="profile-subview">
-            <h3>❓ Help & Support</h3>
-            <div className="info-panel-card">
-              <strong>How does 4-Digit OTP work?</strong>
-              <p>Before your driver can begin the ride, share the 4-digit PIN visible on your active ride card.</p>
-            </div>
-            <div className="info-panel-card">
-              <strong>How do I get Streak Cashback?</strong>
-              <p>Every 5th completed ride automatically credits ₹25 to your RideConnect Wallet.</p>
-            </div>
-            <div className="info-panel-card">
-              <strong>24x7 Support Desk</strong>
-              <p>Email: support@rideconnect.in · Helpline: 1800-120-RIDE</p>
-            </div>
+            <h3>{isDriver ? "❓ Captain Help & Support" : "❓ Help & Support"}</h3>
+            {isDriver ? (
+              <>
+                <div className="info-panel-card">
+                  <strong>How do Start & Drop-Off OTPs work?</strong>
+                  <p>Enter the 4-digit Start OTP from the rider before moving. At drop-off, request confirmation or enter their Drop-Off OTP.</p>
+                </div>
+                <div className="info-panel-card">
+                  <strong>Do RidePass discounts reduce my earnings?</strong>
+                  <p>Never. RideConnect subsidizes commuter passes and promo coupons so you receive 100% of the base trip fare.</p>
+                </div>
+                <div className="info-panel-card">
+                  <strong>24x7 Captain Helpline</strong>
+                  <p>Email: captains@rideconnect.in · Toll-Free: 1800-120-RIDE</p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="info-panel-card">
+                  <strong>How does 4-Digit OTP work?</strong>
+                  <p>Before your driver can begin the ride, share the 4-digit PIN visible on your active ride card.</p>
+                </div>
+                <div className="info-panel-card">
+                  <strong>How do I get Streak Cashback?</strong>
+                  <p>Every 5th completed ride automatically credits ₹25 to your RideConnect Wallet.</p>
+                </div>
+                <div className="info-panel-card">
+                  <strong>24x7 Support Desk</strong>
+                  <p>Email: support@rideconnect.in · Helpline: 1800-120-RIDE</p>
+                </div>
+              </>
+            )}
           </div>
         )}
 
         {/* SUBVIEW: NOTIFICATIONS */}
         {subView === "notifications" && (
           <div className="profile-subview">
-            <h3>🔔 Notifications</h3>
-            <div className="info-panel-card">
-              <strong>🔥 Streak Alert</strong>
-              <p>You are at {(riderStatus.rideStreak || 0) % 5}/5 rides toward your next ₹25 cashback bonus!</p>
-            </div>
-            <div className="info-panel-card">
-              <strong>🏷️ Promo Available</strong>
-              <p>Use code <strong>RIDE20</strong> for 20% OFF on your next city ride.</p>
-            </div>
+            <h3>{isDriver ? "🔔 Captain Alerts" : "🔔 Notifications"}</h3>
+            {isDriver ? (
+              <>
+                <div className="info-panel-card">
+                  <strong>💰 Zero-Commission Subsidy Active</strong>
+                  <p>You keep full original fares on all RidePass & promo-discounted rides.</p>
+                </div>
+                <div className="info-panel-card">
+                  <strong>{isWomanCaptain ? "🌸 SheRide Priority Enabled" : "📡 City Dispatch Active"}</strong>
+                  <p>
+                    {isWomanCaptain
+                      ? "You are connected to the Verified Women Captain priority pool."
+                      : "Keep Simulator or Real GPS active to receive instant nearby ride & parcel pings."}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="info-panel-card">
+                  <strong>🔥 Streak Alert</strong>
+                  <p>You are at {(riderStatus.rideStreak || 0) % 5}/5 rides toward your next ₹25 cashback bonus!</p>
+                </div>
+                <div className="info-panel-card">
+                  <strong>🏷️ Promo Available</strong>
+                  <p>Use code <strong>RIDE20</strong> for 20% OFF on your next city ride.</p>
+                </div>
+              </>
+            )}
           </div>
         )}
 

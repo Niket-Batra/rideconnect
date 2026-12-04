@@ -517,6 +517,85 @@
   outline: none;
 }
 
+.driver-drop-rejected-banner {
+  background: #FEF2F2;
+  border: 1.5px solid #FECACA;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.driver-drop-rejected-banner strong {
+  display: block;
+  font-size: 12px;
+  color: #B91C1C;
+}
+
+.driver-drop-rejected-banner small {
+  display: block;
+  font-size: 11px;
+  color: #7F1D1D;
+  margin-top: 2px;
+}
+
+.driver-end-otp-box {
+  background: #FFFBEB;
+  border: 1.5px solid #FCD34D;
+  border-radius: 14px;
+  padding: 12px;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.driver-end-otp-box strong {
+  font-size: 12px;
+  color: #92400E;
+}
+
+.driver-end-otp-box small {
+  font-size: 11px;
+  color: #78350F;
+  line-height: 1.35;
+}
+
+.end-otp-input-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.end-otp-input-row input {
+  flex: 1;
+  background: #FFFFFF;
+  border: 1.5px solid #D97706;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 800;
+  color: #0A194E;
+  outline: none;
+}
+
+.verify-end-otp-btn {
+  background: #0A194E;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 10px;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.verify-end-otp-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .incoming-fare {
   font-size: 22px;
   font-weight: 800;

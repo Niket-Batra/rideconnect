@@ -128,11 +128,17 @@ export default function PublicTracking() {
       showToast("This trip was cancelled.", "warning");
     };
 
+    const handleDropRejected = () => {
+      setRide((prev) => ({ ...prev, endCompletionStatus: "rejected" }));
+      showToast("🛡️ Rider paused drop-off — live tracking continues!", "info");
+    };
+
     socket.on("driver_location_update", handleLocation);
     socket.on("ride_accepted_update", handleAccepted);
     socket.on("ride_started_update", handleStarted);
     socket.on("ride_completed_update", handleCompleted);
     socket.on("ride_cancelled_update", handleCancelled);
+    socket.on("end_trip_rejected", handleDropRejected);
 
     return () => {
       socket.off("connect", handleConnect);
@@ -141,6 +147,7 @@ export default function PublicTracking() {
       socket.off("ride_started_update", handleStarted);
       socket.off("ride_completed_update", handleCompleted);
       socket.off("ride_cancelled_update", handleCancelled);
+      socket.off("end_trip_rejected", handleDropRejected);
       socket.disconnect();
     };
   }, [ride?.rideId, showToast]);
@@ -291,7 +298,10 @@ export default function PublicTracking() {
             {ride.serviceMode === "parcel" ? "📦 Express Parcel · " : ""}
             {ride.status === "requested" && "Ride Requested · Awaiting Driver"}
             {ride.status === "accepted" && "Captain En Route to Pickup"}
-            {ride.status === "in_progress" && "En Route to Drop-off"}
+            {ride.status === "in_progress" &&
+              (ride.endCompletionStatus === "rejected"
+                ? "🛡️ Rider Not Dropped at Destination · Live Tracking Active"
+                : "En Route to Drop-off")}
             {ride.status === "completed" && "Completed Safely"}
             {ride.status === "cancelled" && "Ride Cancelled"}
           </span>
